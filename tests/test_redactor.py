@@ -168,3 +168,41 @@ def test_hard_split_offsets_still_correct() -> None:
     out = r.redact(filler + " the password is hunter2 ok")
     assert "hunter2" not in out
     assert out.startswith(filler)
+
+
+def test_guard_uuid_not_redacted_by_opf(redactor: Redactor) -> None:
+    u = "97177403-b5dc-47f3-bc02-68a0ad2641f6"
+    redactor._pipe = span_pipe(u)
+    assert redactor.redact(f"session id {u} started") == f"session id {u} started"
+    redactor._pipe = span_pipe(u[24:])  # partial span inside the UUID
+    assert u in redactor.redact(f"/tmp/{u}/scratchpad")
+
+
+def test_uuid_with_secret_context_still_redacted(redactor: Redactor) -> None:
+    u = "97177403-b5dc-47f3-bc02-68a0ad2641f6"
+    redactor._pipe = span_pipe(u)
+    assert u not in redactor.redact(f"api_key={u}")
+    redactor._pipe = span_pipe(f"{u}Zq9fK2Lm")  # secret glued onto the UUID
+    assert u not in redactor.redact(f"id {u}Zq9fK2Lm")
+    redactor._pipe = span_pipe(f"_id={u}")  # OPF grabs a label tail too
+    assert u in redactor.redact(f"tool_use_id={u}")
+
+
+def test_uuid_guard_review_cases(redactor: Redactor) -> None:
+    import uuid
+
+    u = str(uuid.uuid4())
+    keep = [  # identifier contexts: UUID must survive
+        f'"input_tokens": 812, "session_id": "{u}"',  # "tokens" is not "token"
+        f"see {GH_TOKEN} session {u}",  # placeholder's "secret" ignored
+        f"/tmp/run_{u}/out",  # underscore-glued
+    ]
+    for text in keep:
+        redactor._pipe = span_pipe(u)
+        assert u in redactor.redact(text), text
+    redactor._pipe = span_pipe(f"{u}:9f3a")  # short secret glued on
+    assert "9f3a" not in redactor.redact(f"x {u}:9f3a")
+    redactor._pipe = span_pipe(u, label="EMAIL")  # other categories untouched
+    r = Redactor(categories=frozenset({"email"}))
+    r._pipe = redactor._pipe
+    assert u not in r.redact(f"mail {u}")

@@ -111,6 +111,40 @@ CHUNK_CHARS = 6000
 
 _CACHE_MAX = 8192
 
+# OPF flags bare UUIDs (session ids, tool_use ids, temp paths) as
+# secret/account_number. They're identifiers, not credentials: such a span
+# covering a UUID plus at most a label tail ("_id=", quotes) is dropped —
+# unless a secret keyword sits within 40 chars before it (api_key=<uuid>,
+# Bearer <uuid>). ponytail: keyword heuristic; UUID-format keys labelled
+# after the value or further away need a dedicated regex rule.
+UUID_RE = re.compile(
+    r"(?<![0-9a-f])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9a-f])",
+    re.IGNORECASE,
+)
+_SECRET_CTX_RE = re.compile(
+    r"key(?!s)|token(?!s)|secret|passw|authoriz|bearer|credential", re.IGNORECASE
+)
+_LABEL_TAIL_RE = re.compile(r"[\W_]*(?:id)?[\W_]*", re.IGNORECASE)
+
+
+def _is_uuid_id(text: str, s: dict) -> bool:
+    """True if OPF span `s` is just an identifier UUID (see UUID_RE note)."""
+    if s["category"] not in ("secret", "account_number"):
+        return False
+    for m in UUID_RE.finditer(text, max(0, s["start"] - 36), s["end"] + 37):
+        us, ue = m.span()
+        if (
+            s["start"] < ue
+            and s["end"] > us
+            and _LABEL_TAIL_RE.fullmatch(text[s["start"] : us])
+            and _LABEL_TAIL_RE.fullmatch(text[ue : s["end"]])
+        ):
+            # Strip placeholders first: they all contain "secret".
+            ctx = PLACEHOLDER_RE.sub("", text[max(0, us - 160) : us])[-40:]
+            return not _SECRET_CTX_RE.search(ctx)
+    return False
+
+
 # The full placeholder grammar. Unambiguous: nothing else in ordinary
 # text or code produces this shape (see tests/test_patterns.py).
 _REVERSE_MAX = 4096
@@ -292,7 +326,9 @@ class Redactor:
         out = self.regex_redact(text)
         if self._pipe is not None:
             spans = [
-                s for s in self._opf_spans(out) if s["category"] in self.categories
+                s
+                for s in self._opf_spans(out)
+                if s["category"] in self.categories and not _is_uuid_id(out, s)
             ]
             # Replace back-to-front so earlier offsets stay valid; skip overlaps.
             spans.sort(key=lambda s: s["start"], reverse=True)
