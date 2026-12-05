@@ -224,15 +224,23 @@ def scan_text(r: Redactor, t: Text, show_values: bool = False) -> list[Finding]:
             parts[::2] = [p.replace(v, mask(v)) for p in parts[::2]]
         full = "".join(parts)
 
+    # One pass: swap every found placeholder for its shown value (so
+    # neighbours read masked, not as half-cut placeholders) and note where
+    # each one's first copy lands.
+    parts, start, pos, n = [], 0, {}, 0
+    for m in PLACEHOLDER_RE.finditer(full):
+        s = shown.get(m.group(0), m.group(0))
+        parts += [full[start : m.start()], s]
+        n += m.start() - start
+        pos.setdefault(m.group(0), n)
+        n += len(s)
+        start = m.end()
+    disp = "".join(parts) + full[start:]
+
     findings = []
     for ph, value in found.items():
-        i = full.index(ph)
-        j = i + len(ph)
-        snippet = (
-            full[max(0, i - SNIPPET_CHARS) : i]
-            + shown[ph]
-            + full[j : j + SNIPPET_CHARS]
-        )
+        i = pos[ph]
+        snippet = disp[max(0, i - SNIPPET_CHARS) : i + len(shown[ph]) + SNIPPET_CHARS]
         findings.append(
             Finding(
                 project=t.project,

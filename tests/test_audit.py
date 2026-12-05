@@ -260,3 +260,16 @@ def test_limit(run_audit, projects: Path) -> None:
         cli.cli, ["audit", "--projects-dir", str(projects), "--limit", "0"]
     )
     assert res.exit_code == 2
+
+
+def test_neighbouring_findings_masked_not_placeholders() -> None:
+    aws = "AKIA" + "Q" * 16
+    t = audit.Text("p", "", "s", "tool_result", "f", f"GH={GH_TOKEN} AWS={aws}")
+    findings = audit.scan_text(Redactor(), t)
+    assert len(findings) == 2
+    a, b = findings
+    for f in findings:
+        assert "REDACTED" not in f.snippet
+        assert GH_TOKEN not in f.snippet and aws not in f.snippet
+    assert a.value in a.snippet and b.value in b.snippet
+    assert "AWS=AKIA" in a.snippet + b.snippet  # neighbour shown masked
