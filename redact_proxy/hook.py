@@ -15,6 +15,9 @@ pre-tool-use, when a placeholder IS present:
   3. Proxy unreachable → passthrough with a systemMessage warning (fail
      toward awareness: placeholders stay placeholders).
 
+session-start: proxy ready → inject MODEL_RULES as additionalContext;
+otherwise → systemMessage warning only (the rules would be false).
+
 Never exits non-zero: a broken hook must not break tool use.
 """
 
@@ -176,7 +179,24 @@ def pre_tool_use(payload: dict) -> dict | None:
     return out or None
 
 
-def session_start(_payload: dict) -> dict | None:
+MODEL_RULES = """\
+# llm-redact-proxy
+
+This session's API traffic goes through llm-redact-proxy. It swaps secrets for
+`⟨REDACTED:category:hash⟩` placeholders on the way out and restores the real
+values locally, either in responses or when a tool runs, depending on its mode.
+
+- Never write a `⟨REDACTED:…⟩` placeholder yourself. Only the proxy creates
+  them. A hash you make up has no real value behind it, so it stays redacted.
+- If something only looks sensitive (MAC, IP, account number) and you are
+  showing it to the user, write the real value. If you shouldn't show it,
+  leave it out or describe it ("the router's WAN MAC").
+- A placeholder you received may be repeated exactly as it is. The proxy will
+  restore it.
+"""
+
+
+def session_start(_payload: dict) -> dict:
     cfg = _settings()
     try:
         with urllib.request.urlopen(f"{cfg['base_url']}/health", timeout=2) as resp:
@@ -184,7 +204,13 @@ def session_start(_payload: dict) -> dict | None:
     except (urllib.error.URLError, OSError, ValueError, TimeoutError):
         state = "down"
     if state == "ready":
-        return None
+        # Model rules only when they're true: a down proxy redacts nothing.
+        return {
+            "hookSpecificOutput": {
+                "hookEventName": "SessionStart",
+                "additionalContext": MODEL_RULES,
+            }
+        }
     return {
         "systemMessage": (
             f"⛔ redact-proxy is {state}: this session is NOT redacting "

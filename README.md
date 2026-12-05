@@ -51,7 +51,7 @@ redact-proxy route [--off]     # (un)route Claude Code via ~/.claude/settings.js
 redact-proxy logs [-f]
 redact-proxy config [get KEY | set KEY VALUE | init | path]
 redact-proxy shellenv          # optional fail-closed `claude` shell wrapper
-redact-proxy hook-snippet      # optional SessionStart warning hook
+redact-proxy hook-snippet      # optional SessionStart hook (rules + warning)
 redact-proxy audit             # what already leaked in past sessions
 ```
 
@@ -111,8 +111,10 @@ start while the proxy is down or still loading, plus a `claude-raw`
 bypass — note the bypass only works when you rely on the wrapper alone:
 once routed via settings.json, that env block wins over the shell, and
 un-routing takes `redact-proxy route --off`. `redact-proxy hook-snippet` prints a
-`SessionStart` hook that warns inside the session; hooks can warn but not
-block, so it is advisory.
+`SessionStart` hook that gives the model the placeholder rules (never invent
+a `⟨REDACTED:…⟩` hash) and warns inside the session when the proxy is not
+ready; hooks can warn but not block, so it is advisory. The plugin's
+SessionStart hook does the same.
 
 ### Configuration
 

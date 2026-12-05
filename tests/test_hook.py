@@ -158,14 +158,23 @@ def test_session_start_states(monkeypatch) -> None:
         "urlopen",
         lambda url, timeout: nullcontext(io.BytesIO(b'{"state": "ready"}')),
     )
-    assert hook.session_start({}) is None
+    ok = hook.session_start({})
+    assert "systemMessage" not in ok
+    assert ok["hookSpecificOutput"]["additionalContext"] == hook.MODEL_RULES
     monkeypatch.setattr(
         hook.urllib.request,
         "urlopen",
         lambda url, timeout: nullcontext(io.BytesIO(b'{"state": "loading"}')),
     )
     warn = hook.session_start({})
-    assert warn is not None and "loading" in warn["systemMessage"]
+    assert "loading" in warn["systemMessage"] and "hookSpecificOutput" not in warn
+
+    def refused(url, timeout):
+        raise hook.urllib.error.URLError("refused")
+
+    monkeypatch.setattr(hook.urllib.request, "urlopen", refused)
+    down = hook.session_start({})
+    assert "down" in down["systemMessage"] and "hookSpecificOutput" not in down
 
 
 def test_config_path_stays_in_sync() -> None:

@@ -355,11 +355,7 @@ HOOK_SNIPPET = {
                 "hooks": [
                     {
                         "type": "command",
-                        "command": (
-                            "redact-proxy status >/dev/null 2>&1 || echo "
-                            "'⛔ redact-proxy is not ready: this session is NOT redacting "
-                            "(run: redact-proxy doctor)'"
-                        ),
+                        "command": "redact-proxy hook session-start",
                     }
                 ]
             }
@@ -370,7 +366,7 @@ HOOK_SNIPPET = {
 
 @cli.command("hook-snippet")
 def hook_snippet() -> None:
-    """Print a SessionStart hook that warns when the proxy is down (advisory only)."""
+    """Print a SessionStart hook: model rules when ready, a warning when not."""
     click.echo(json.dumps(HOOK_SNIPPET, indent=2))
     click.echo(
         "# merge into ~/.claude/settings.json. Hooks can warn but cannot block a "
@@ -574,7 +570,7 @@ def hook_pre_tool_use() -> None:
 
 @hook.command("session-start")
 def hook_session_start() -> None:
-    """Warn (advisory) when the proxy is not ready at session start."""
+    """Inject the model rules when ready; warn (advisory) when not."""
     _run_hook("session-start")
 
 

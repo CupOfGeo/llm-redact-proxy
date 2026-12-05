@@ -217,8 +217,8 @@ def test_hook_snippet_is_valid_json(env) -> None:
     snippet = json.loads(res.stdout)
     assert "SessionStart" in snippet["hooks"]
     assert (
-        "redact-proxy status"
-        in snippet["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        snippet["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        == "redact-proxy hook session-start"
     )
 
 
