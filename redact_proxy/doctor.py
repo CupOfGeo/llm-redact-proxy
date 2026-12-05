@@ -263,8 +263,8 @@ def run_checks(cfg: Config, probes: Probes) -> list[Check]:
             Check(
                 "hook mode",
                 None,
-                "plugin installed but unredact=stream: responses are restored "
-                "before the hook runs, so the exfil gate never engages",
+                "plugin installed, unredact=stream: session rules active; "
+                "exfil gate off (it needs unredact=hook)",
                 "redact-proxy config set unredact hook && brew services restart llm-redact-proxy",
             )
         )

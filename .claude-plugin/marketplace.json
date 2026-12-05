@@ -5,7 +5,7 @@
     {
       "name": "redact-proxy",
       "source": "./plugin",
-      "description": "Guarded rehydration for llm-redact-proxy (hook mode)"
+      "description": "Session rules + guarded rehydration for llm-redact-proxy"
     }
   ]
 }

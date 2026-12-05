@@ -6,6 +6,8 @@ numbers) from every outbound request before it leaves your machine.
 Powered by the MLX 8-bit OpenAI Privacy Filter
 ([independent benchmarks](https://github.com/CupOfGeo/opf-benchmarks-geo)).
 
+Talk: [Hack Hoedown 2026 slides](https://claude.ai/artifact/UvmjD87S1EzbTr8Fdyeter#slide-6b7a0224eebc).
+
 ```
 Claude Code ──http──▶ llm-redact-proxy (127.0.0.1:8787) ──https──▶ api.anthropic.com
                           │
@@ -27,10 +29,20 @@ brew services start llm-redact-proxy        # login service (auto-restarts)
 redact-proxy doctor                         # everything green?
 ```
 
+Then install the Claude Code plugin, one command at a time inside Claude Code:
+
+```text
+/plugin marketplace add CupOfGeo/llm-redact-proxy
+/plugin install redact-proxy@cupofgeo
+```
+
+At each session start the plugin gives the model the placeholder rules
+(never invent a `⟨REDACTED:…⟩` hash) and warns you if the proxy is down.
+
 This runs in **stream mode**: secrets are scrubbed on the way to the model
-and restored in responses. For the stronger **hook mode** — secrets
-restored only at tool execution, under an exfiltration check — also install
-the plugin (see [Hook mode](#hook-mode-guarded-rehydration-the-plugin)).
+and restored in responses. For the stronger **hook mode**, where secrets
+are restored only at tool execution under an exfiltration check, see
+[Hook mode](#hook-mode-guarded-rehydration-the-plugin).
 
 From a checkout instead (development):
 
@@ -216,10 +228,7 @@ withheld and you get a permission prompt naming the host (`restore_policy
 tool call — never in streamed text or the transcript's assistant turns.
 
 ```text
-# inside Claude Code
-/plugin marketplace add CupOfGeo/llm-redact-proxy
-/plugin install redact-proxy@cupofgeo
-# then
+# plugin installed (see Install), then:
 redact-proxy config set unredact hook && brew services restart llm-redact-proxy
 redact-proxy doctor       # checks mode + plugin agree
 ```

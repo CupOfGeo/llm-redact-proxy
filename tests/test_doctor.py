@@ -188,7 +188,7 @@ def test_stream_mode_with_plugin_warns(tmp_path: Path) -> None:
         plugin_installed=lambda: True,
     )
     c = hook_check(doctor.run_checks(CFG, pr))
-    assert c is not None and c.ok is None and "never engages" in c.detail
+    assert c is not None and c.ok is None and "exfil gate off" in c.detail
 
 
 def test_no_hook_check_without_mode_signal(tmp_path: Path) -> None:

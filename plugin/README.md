@@ -1,7 +1,11 @@
 # redact-proxy plugin
 
-PreToolUse hook for [llm-redact-proxy](https://github.com/CupOfGeo/llm-redact-proxy)
-hook mode (`unredact = "hook"`): redacted placeholders are restored to real
-values only at tool execution — and withheld entirely (ask/deny) when the
-same tool input also targets an external host. Requires the brew package;
-see the main README's "Un-redaction, and the threat model".
+Claude Code plugin for [llm-redact-proxy](https://github.com/CupOfGeo/llm-redact-proxy).
+Requires the brew package.
+
+- **SessionStart:** gives the model the placeholder rules when the proxy is
+  ready; warns you when it is down or loading.
+- **PreToolUse (hook mode, `unredact = "hook"`):** restores placeholders only
+  at tool execution, and withholds them (ask/deny) when the same tool input
+  also targets an external host. See the main README's "Un-redaction, and the
+  threat model".
