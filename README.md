@@ -6,7 +6,7 @@ numbers) from every outbound request before it leaves your machine.
 Powered by the MLX 8-bit OpenAI Privacy Filter
 ([independent benchmarks](https://github.com/CupOfGeo/opf-benchmarks-geo)).
 
-Talk: [Hack Hoedown 2026 slides](https://claude.ai/artifact/UvmjD87S1EzbTr8Fdyeter#slide-6b7a0224eebc).
+Talk: [Hack Hoedown 2026 slides](https://claude.ai/artifact/UvmjD87S1EzbTr8Fdyeter).
 
 ```
 Claude Code ──http──▶ llm-redact-proxy (127.0.0.1:8787) ──https──▶ api.anthropic.com
