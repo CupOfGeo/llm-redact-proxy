@@ -43,7 +43,12 @@ DEFAULT_CATEGORIES = frozenset({"secret", "account_number"})
 # fuzzy detection is OPF's job.
 TOKEN_PATTERNS = [
     # AI / ML providers
-    re.compile(r"sk-[A-Za-z0-9_-]{16,}"),  # OpenAI/Anthropic (sk-ant-*, sk-proj-*, ...)
+    # OpenAI/Anthropic (sk-ant-*, sk-proj-*, ...). No lowercase letter before "sk-"
+    # keeps kebab words (task-, disk-, #the-cask-...) out, but still catches
+    # _sk-, 1sk-, %3Dsk-, KEYsk-. Not \b: in the raw JSON body a newline is "\n", so
+    # \b would miss a key at line start in fields the decoded pass skips; the
+    # (?<=\\[ntr]) branch allows a match right after a JSON escape.
+    re.compile(r"(?:(?<![a-z])|(?<=\\[ntr]))sk-[A-Za-z0-9_-]{16,}"),
     re.compile(r"\b(?:hf_|api_org_)[A-Za-z]{34}\b"),  # HuggingFace
     # Cloud
     re.compile(r"\b(?:A3T[A-Z0-9]|AKIA|ASIA|ABIA|ACCA)[A-Z2-7]{16}\b"),  # AWS

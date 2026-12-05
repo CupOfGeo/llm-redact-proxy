@@ -158,6 +158,65 @@ async def test_unmatched_pem_begin_cannot_eat_later_messages(
     assert sent[0]["content"][0]["text"] == fixture
 
 
+async def test_sk_key_after_newline_caught_by_decoded_pass(
+    proxy_client, upstream
+) -> None:
+    """The raw-body regex pass sees a newline as `\\` + `n`, so `\\bsk-`
+    cannot match a key at the start of a line there. The second pass over
+    decoded strings (_redact_node) must catch it: pin that."""
+    key = "sk-" + "ant-api03-" + "Ab1" * 12
+    tool_id = "toolu_01ABCDEFGHIJKLMNOPQRSTUV"
+    body = {
+        "model": "claude-sonnet-5",
+        "messages": [
+            {
+                "role": "assistant",
+                "content": [
+                    {"type": "tool_use", "id": tool_id, "name": "Bash", "input": {}}
+                ],
+            },
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": tool_id,
+                        "content": "export follows\n" + key + "\ndone",
+                    }
+                ],
+            },
+        ],
+    }
+    resp = await proxy_client.post("/v1/messages", json=body)
+    assert resp.status_code == 200
+    sent = upstream.requests[0].content.decode()
+    assert key not in sent
+    assert _placeholder("secret", key) in sent
+
+
+async def test_sk_key_after_newline_outside_content_keys(
+    proxy_client, upstream
+) -> None:
+    """A tool description is outside the decoded pass, so only the raw pass
+    (where a newline is backslash + n) can catch a key at line start."""
+    key = "sk-" + "ant-api03-" + "Ab1" * 12
+    body = {
+        "model": "claude-sonnet-5",
+        "tools": [
+            {
+                "name": "t",
+                "description": "uses\n" + key,
+                "input_schema": {"type": "object"},
+            }
+        ],
+        "messages": [{"role": "user", "content": "hi"}],
+    }
+    resp = await proxy_client.post("/v1/messages", json=body)
+    assert resp.status_code == 200
+    sent = upstream.requests[0].content.decode()
+    assert key not in sent
+
+
 def sse_with_placeholder() -> tuple[list[bytes], bytes]:
     events = (
         b'event: message_start\ndata: {"type":"message_start"}\n\n'

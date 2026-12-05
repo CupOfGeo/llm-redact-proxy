@@ -108,3 +108,40 @@ def test_match_after_literal_backslash_is_not_an_escape(floor: Redactor) -> None
     json.loads(out)
     assert "hunter2" not in out and out.count("\\\\") == 1
     assert floor.restore(out) == raw
+
+
+SK_KEY = "sk-" + "ant-api03-" + "Ab1" * 12
+SK = "s" + "k-"  # split: no literal key prefix glued to a word in this file
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "#the-ca" + SK + "and-the-key-gotchas",
+        "ta" + SK + "list-and-subagent-notes",
+        "di" + SK + "usage-report-for-the-nas",
+        "ri" + SK + "assessment-for-the-rollout",
+    ],
+)
+def test_sk_rule_skips_kebab_words_ending_in_sk(floor: Redactor, text: str) -> None:
+    """Regression: without \\b the sk- rule matched inside kebab-case words
+    (Markdown anchors like #the-cask-...) and redacted them."""
+    assert floor.regex_redact(text) == text
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        "KEY={k}",
+        'key = "{k}"',
+        "key='{k}'",
+        "Authorization: Bearer {k}",
+        "MY_KEY_{k}",  # glued to "_"
+        "?key%3D{k}",  # URL-encoded "="
+        "line one\\n{k}",  # raw JSON body: newline is backslash + n
+        "col\\t{k}",
+    ],
+)
+def test_sk_rule_still_matches_real_keys(floor: Redactor, template: str) -> None:
+    out = floor.regex_redact(template.format(k=SK_KEY))
+    assert SK_KEY not in out and "REDACTED:secret:" in out
