@@ -1,4 +1,4 @@
-"""TOKEN_PATTERNS regex-floor suite (ROADMAP testing backlog item 1).
+"""TOKEN_PATTERNS regex-floor suite.
 
 Every positive token is CONSTRUCTED at runtime — no literal secret shapes
 in source (they'd trip secret scanners, including this proxy itself).
