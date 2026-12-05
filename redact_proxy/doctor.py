@@ -11,7 +11,6 @@ import platform
 import shutil
 import socket
 import subprocess
-import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -44,12 +43,6 @@ def model_cache_dir(model: str) -> Path | None:
     if snapshots.is_dir() and any(snapshots.iterdir()):
         return repo
     return None
-
-
-def dir_size(path: Path) -> int:
-    return sum(
-        p.stat().st_size for p in path.rglob("*") if p.is_file() and not p.is_symlink()
-    )
 
 
 def port_open(port: int) -> bool:
@@ -146,9 +139,6 @@ def run_checks(cfg: Config, probes: Probes) -> list[Check]:
             else "the OPF model runs on MLX: Apple Silicon Mac required",
         )
     )
-    checks.append(
-        Check("python", sys.version_info >= (3, 11), platform.python_version())
-    )
 
     cache = probes.model_cache_dir(cfg.model)
     checks.append(
@@ -179,7 +169,7 @@ def run_checks(cfg: Config, probes: Probes) -> list[Check]:
                 "service",
                 state == "ready",
                 f"{state} (pid {health.get('pid')}, unredact "
-                f"{'on' if health.get('unredact') else 'off'}, upstream {health.get('upstream')})",
+                f"{health.get('unredact')}, upstream {health.get('upstream')})",
                 {
                     "loading": "model still loading — wait a moment",
                     "error": str(health.get("load_error")),

@@ -19,7 +19,7 @@ so restoring it needs a small amount of state:
   and anything it cannot parse — is forwarded byte-verbatim. The rewriter
   can only fail open to passthrough.
 
-The placeholder grammar mirrors ``redactor.PLACEHOLDER_RE``; the extra
+The placeholder grammar mirrors ``grammar.PLACEHOLDER_RE``; the extra
 partial-match machinery here is why it is spelled out again.
 """
 

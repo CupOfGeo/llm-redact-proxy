@@ -3,7 +3,7 @@
 The daemon writes one JSON object per line to stdout (launchd/brew captures
 it), so the log is jq-able:
 
-    tail -f $(brew --prefix)/var/log/redact-proxy.log |
+    tail -f ~/Library/Logs/redact-proxy.log |   # default log_file
       jq -r 'select(.event=="request")'
 
 Nothing sensitive is ever logged — categories, lengths and counts only.
@@ -15,8 +15,6 @@ import logging
 import sys
 
 import structlog
-
-LEVELS = ("debug", "info", "warning", "error")
 
 
 def configure(level: str = "info", json_output: bool | None = None) -> None:

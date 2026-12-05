@@ -23,7 +23,6 @@ from typing import Any
 from redact_proxy import log
 from redact_proxy.grammar import (  # noqa: F401 - re-exported API
     PLACEHOLDER_RE,
-    _key_file,
     _placeholder,
     install_key,
 )
@@ -150,8 +149,6 @@ def _is_uuid_id(text: str, s: dict) -> bool:
     return False
 
 
-# The full placeholder grammar. Unambiguous: nothing else in ordinary
-# text or code produces this shape (see tests/test_patterns.py).
 _REVERSE_MAX = 4096
 
 

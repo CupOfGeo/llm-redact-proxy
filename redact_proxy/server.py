@@ -1,16 +1,16 @@
 """PII-redacting proxy for the Anthropic API.
 
 Point Claude Code (or any Anthropic SDK client) at this proxy and every
-outbound request body is scrubbed of vital PII before it leaves the
+outbound request body is scrubbed of secrets before it leaves the
 machine:
 
-    uv run --extra proxy python -m redact_proxy.server
+    redact-proxy run
     ANTHROPIC_BASE_URL=http://127.0.0.1:8787 claude
 
 Redaction is two-layer (see redactor.py): a regex floor over the raw body
 that cannot fail, then an OPF pass over the message/system content of
-parsed JSON bodies. Responses stream back verbatim. Secrets are never
-logged — only categories and counts.
+parsed JSON bodies. Responses are restored per the `unredact` mode (see
+UNREDACT below). Secrets are never logged — only categories and counts.
 """
 
 from __future__ import annotations
@@ -38,8 +38,6 @@ from redact_proxy.unredact import SSERestorer
 # Effective settings (config.toml ← OPF_PROXY_* env). Kept as module
 # globals: `serve()` rebinds them from a Config, and tests monkeypatch them.
 CONFIG = config.load()
-UPSTREAM = CONFIG.upstream
-PORT = CONFIG.port
 # Un-redaction mode. "stream": restore real values inside responses so
 # files/commands the model writes contain working credentials (trade-off:
 # a prompt-injected model can echo a placeholder into a locally executed
@@ -309,7 +307,7 @@ async def health() -> dict:
         "status": "ok" if state == "ready" else state,
         "state": state,
         "pid": os.getpid(),
-        "port": PORT,
+        "port": CONFIG.port,
         "model": redactor.model_id,
         "model_loaded": redactor._pipe is not None,
         "load_error": redactor.load_error,
@@ -318,7 +316,7 @@ async def health() -> dict:
         "restore_endpoint": True,
         "verify_tls": CONFIG.verify_tls,
         "ca_bundle": CONFIG.ca_bundle or None,
-        "upstream": UPSTREAM,
+        "upstream": CONFIG.upstream,
     }
 
 
@@ -370,7 +368,7 @@ async def proxy(request: Request, path: str) -> Response:
     headers = {
         k: v for k, v in request.headers.items() if k.lower() not in _SKIP_REQ_HEADERS
     }
-    url = f"{UPSTREAM}/{path}"
+    url = f"{CONFIG.upstream}/{path}"
     if request.url.query:
         url += f"?{request.url.query}"
 
@@ -390,7 +388,7 @@ async def proxy(request: Request, path: str) -> Response:
             error=f"{type(exc).__name__}: {exc}",
         )
         return _error_response(
-            502, f"redact-proxy: upstream {UPSTREAM} unreachable ({exc})"
+            502, f"redact-proxy: upstream {CONFIG.upstream} unreachable ({exc})"
         )
     ttfb_ms = (time.perf_counter() - t1) * 1000
     logger.info(
@@ -461,8 +459,8 @@ def serve(cfg: Config) -> None:
     answers `loading` immediately instead of the port looking dead for a
     minute; requests get a 503 until it is ready.
     """
-    global CONFIG, UPSTREAM, PORT, UNREDACT, redactor, client
-    CONFIG, UPSTREAM, PORT, UNREDACT = cfg, cfg.upstream, cfg.port, cfg.unredact
+    global CONFIG, UNREDACT, redactor, client
+    CONFIG, UNREDACT = cfg, cfg.unredact
     client = build_client(cfg)
     if not sys.stdout.isatty():
         if reconfigure := getattr(sys.stdout, "reconfigure", None):
@@ -482,11 +480,3 @@ def serve(cfg: Config) -> None:
         hint=f"ANTHROPIC_BASE_URL={cfg.base_url} claude",
     )
     uvicorn.run(app, host="127.0.0.1", port=cfg.port, log_level="warning")
-
-
-def main() -> None:
-    serve(config.load())
-
-
-if __name__ == "__main__":
-    main()
