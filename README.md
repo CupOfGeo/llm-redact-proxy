@@ -52,7 +52,42 @@ redact-proxy logs [-f]
 redact-proxy config [get KEY | set KEY VALUE | init | path]
 redact-proxy shellenv          # optional fail-closed `claude` shell wrapper
 redact-proxy hook-snippet      # optional SessionStart warning hook
+redact-proxy audit             # what already leaked in past sessions
 ```
+
+### Audit your history
+
+`redact-proxy audit` scans your past Claude Code sessions
+(`~/.claude/projects/**/*.jsonl`: your prompts and tool results) with the
+same pipeline the proxy runs, and shows what it would have redacted: totals
+by category, layer (`regex` or `opf`) and kind (`tool_result` = the agent
+read it, `user_text` = you typed or pasted it), per-project counts, and the
+newest findings with values masked (`ghp_████…`; values of 8 characters or
+fewer are fully masked), each with its `transcript.jsonl:line` so you can
+open the exact entry (`sed -n <line>p <file>`). claude-mem observer sessions
+are skipped by default (they replay other sessions and double count);
+`--include-observers` scans them too. It loads the model in its own process (the
+service need not be running), only reads transcripts, and writes no report
+file. On a fresh install it may create the install key and download the
+model, so run `redact-proxy setup` first.
+
+```bash
+redact-proxy audit --limit 200            # quick smoke run
+redact-proxy audit --since 2026-11-01 --project infra
+redact-proxy audit --json | jq -r '.category' | sort | uniq -c
+redact-proxy audit --all-categories       # or --categories secret,email
+```
+
+A full history is slow (the model scans a few KB per second); progress and
+an ETA go to stderr. `--show-values` prints raw values: don't.
+
+**Run it soon: history rolls off.** Claude Code deletes local transcripts
+after 30 days by default (`cleanupPeriodDays` in `~/.claude/settings.json`),
+so the audit only sees roughly the last month. Anything older has already
+been sent and can no longer be audited; if you suspect it leaked, rotate
+it. The flip side: those transcripts hold **raw** values on disk, whether or
+not the proxy was running, because the proxy only scrubs the copy sent to
+the API. Every transcript Claude Code keeps on disk is plaintext.
 
 ### Routing Claude Code
 

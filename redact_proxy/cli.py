@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import contextlib
+import itertools
 import json
 import sys
 import time
 from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
 from typing import Any
 
 import click
@@ -448,6 +451,108 @@ def uninstall(yes: bool) -> None:
     click.echo(
         "  also check your shell rc / login items for a leftover ANTHROPIC_BASE_URL"
     )
+
+
+@cli.command()
+@click.option(
+    "--projects-dir",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    help="Claude Code projects dir (default ~/.claude/projects).",
+)
+@click.option(
+    "--since",
+    type=click.DateTime(formats=["%Y-%m-%d"]),
+    help="Only entries on or after this date (YYYY-MM-DD, compared in UTC).",
+)
+@click.option("--project", help="Only projects whose name contains this.")
+@click.option(
+    "--limit",
+    type=click.IntRange(min=1),
+    help="Scan only the first N texts (smoke runs).",
+)
+@click.option(
+    "--top",
+    type=click.IntRange(min=1),
+    default=20,
+    show_default=True,
+    help="Findings to list.",
+)
+@click.option("--json", "as_json", is_flag=True, help="One JSON row per finding.")
+@click.option("--show-values", is_flag=True, help="Print raw values (dangerous).")
+@click.option("--categories", help="Comma-separated categories (default: config).")
+@click.option("--all-categories", is_flag=True, help="Every OPF category.")
+@click.option(
+    "--include-observers",
+    is_flag=True,
+    help="Also scan claude-mem observer sessions (skipped by default).",
+)
+def audit(
+    projects_dir: Path | None,
+    since: Any,
+    project: str | None,
+    limit: int | None,
+    top: int,
+    as_json: bool,
+    show_values: bool,
+    categories: str | None,
+    all_categories: bool,
+    include_observers: bool,
+) -> None:
+    """Scan past Claude Code sessions for what the proxy would have redacted."""
+    from redact_proxy import audit as auditmod
+    from redact_proxy import log
+    from redact_proxy.redactor import Redactor
+
+    if categories and all_categories:
+        raise click.UsageError("--categories and --all-categories are exclusive")
+    cfg = load_config(categories=categories)
+    if categories and (bad := cfg.categories - auditmod.ALL_CATEGORIES):
+        raise click.UsageError(
+            f"unknown categories: {', '.join(sorted(bad))}; "
+            f"valid: {', '.join(sorted(auditmod.ALL_CATEGORIES))}"
+        )
+    cats = auditmod.ALL_CATEGORIES if all_categories else cfg.categories
+    # Unconfigured structlog prints debug rows to stdout; keep stdout clean.
+    log.configure("warning")
+
+    if show_values:
+        click.echo(
+            "⚠️  --show-values: RAW SECRETS will be printed to your terminal. "
+            "Don't run this while screen-sharing, recording, or piping to a file.",
+            err=True,
+        )
+    it = auditmod.iter_texts(
+        projects_dir or auditmod.PROJECTS_DIR,
+        since=since.strftime("%Y-%m-%d") if since else None,
+        project=project,
+        include_observers=include_observers,
+    )
+    texts = list(itertools.islice(it, limit))
+    n_transcripts = len({t.transcript for t in texts})
+    chars = sum(len(t.text) for t in texts)
+    click.echo(
+        f"{len(texts)} texts ({chars / 1e6:.1f} MB) from {n_transcripts} "
+        f"transcripts, categories {','.join(sorted(cats))}",
+        err=True,
+    )
+
+    r = Redactor(categories=cats, model_id=cfg.model)
+    click.echo(f"loading {cfg.model} ...", err=True)
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            r.load()
+    except Exception as exc:
+        raise click.ClickException(
+            f"model load failed ({type(exc).__name__}: {exc}); "
+            "run `redact-proxy setup` first"
+        ) from exc
+
+    findings = auditmod.scan(r, texts, show_values=show_values)
+    if as_json:
+        if findings:
+            click.echo(auditmod.to_json_lines(findings))
+    else:
+        click.echo(auditmod.report(findings, n_transcripts, len(texts), top))
 
 
 @cli.group()
