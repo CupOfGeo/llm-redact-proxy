@@ -59,7 +59,8 @@ release:
     set -euo pipefail
     v=$(uv run python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
     git diff --quiet || { echo "working tree dirty"; exit 1; }
-    uv run pytest -q && uvx pre-commit run --all-files
+    uv run python -m pytest -q
+    uvx pre-commit run --all-files
     git tag "v$v" && git push origin main "v$v"
     echo "sha256 for Formula/llm-redact-proxy.rb:"
     curl -sL "https://github.com/CupOfGeo/llm-redact-proxy/archive/refs/tags/v$v.tar.gz" | shasum -a 256
