@@ -1,6 +1,6 @@
 {
   "name": "redact-proxy",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Placeholder rules and proxy-down warning at session start; guarded rehydration in hook mode",
   "author": { "name": "CupOfGeo" },
   "homepage": "https://github.com/CupOfGeo/llm-redact-proxy"

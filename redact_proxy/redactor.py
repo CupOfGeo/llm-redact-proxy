@@ -115,6 +115,8 @@ CHUNK_CHARS = 6000
 
 _CACHE_MAX = 8192
 
+MLX_CACHE_LIMIT = 512 * 1024**2  # bytes of freed Metal buffers MLX may keep
+
 # OPF flags bare UUIDs (session ids, tool_use ids, temp paths) as
 # secret/account_number. They're identifiers, not credentials: such a span
 # covering a UUID plus at most a label tail ("_id=", quotes) is dropped —
@@ -226,9 +228,15 @@ class Redactor:
         self.load_error: str | None = None
 
     def load(self) -> None:
+        import mlx.core as mx
         from huggingface_hub import snapshot_download
         from openmed.mlx.inference import create_mlx_pipeline
 
+        # MLX keeps freed Metal buffers for reuse, by default up to ~the GPU
+        # memory limit. Variable chunk lengths mean new buffer sizes every
+        # request, so the pool grew to 17 GB over 11 days of uptime.
+        # ponytail: fixed cap, make it a config key if inference slows.
+        mx.set_cache_limit(MLX_CACHE_LIMIT)
         model_path = snapshot_download(self.model_id)
         self._pipe = create_mlx_pipeline(model_path)
 
